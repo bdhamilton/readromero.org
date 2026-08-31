@@ -30,19 +30,24 @@ SCHEMA = '''
 
 
 def client_ip(request):
-    """The visitor's IP rather than the proxy's.
+    """The visitor's IP, taken from the header nginx sets.
 
-    Gunicorn listens on a unix socket, so remote_addr is empty or loopback
-    for every visitor; the real address only arrives in a header nginx sets.
+    Gunicorn listens on a unix socket, so remote_addr is empty for every
+    visitor — a unix socket has a path, not an address. The real address
+    only reaches us because nginx copies it into a header:
 
-    X-Real-IP is preferred over X-Forwarded-For because nginx sets it from
-    the actual peer address and overwrites anything the client sent. XFF is
-    built with $proxy_add_x_forwarded_for, which *appends* the peer to
-    whatever the client supplied, so its first entry is client-spoofable.
-    XFF is kept only as a fallback for a proxy setup that omits X-Real-IP.
+        proxy_set_header X-Real-IP $remote_addr;
+
+    That runs on every request and overwrites whatever the client sent,
+    which is the only reason the value can be trusted. A header is evidence
+    about its author; this one's author is nginx.
+
+    Returns 'unknown' when the header is absent. That means nginx is not
+    setting it, not that the visitor had no address.
     """
     real = request.headers.get('X-Real-IP', '').strip()
-    return real or "unknown"
+    return real or 'unknown'
+
 
 def log_search(term, lang, result, request, db_path=None):
     """Record one search. Never raises.

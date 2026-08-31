@@ -86,11 +86,9 @@ def test_unwritable_database_does_not_raise(tmp_path, monkeypatch):
     assert not unwritable.exists()
 
 
-def test_prefers_x_real_ip(db_path):
-    """X-Real-IP is nginx-set and unspoofable; XFF's first entry is not."""
-    headers = {'X-Real-IP': '203.0.113.7',
-               'X-Forwarded-For': '198.51.100.99, 203.0.113.7',
-               'User-Agent': 'Mozilla/5.0'}
+def test_reads_x_real_ip(db_path):
+    """nginx sets X-Real-IP from the real peer, so it is the only source."""
+    headers = {'X-Real-IP': '203.0.113.7', 'User-Agent': 'Mozilla/5.0'}
     with app_module.app.test_request_context('/', headers=headers):
         from flask import request
         analytics.log_search('justicia', 'es', RESULT, request)
@@ -100,26 +98,14 @@ def test_prefers_x_real_ip(db_path):
     assert logged['user_agent'] == 'Mozilla/5.0'
 
 
-def test_falls_back_to_first_forwarded_for_entry(db_path):
-    """Only used if a proxy sets XFF but not X-Real-IP."""
-    headers = {'X-Forwarded-For': '203.0.113.7, 10.0.0.1',
-               'User-Agent': 'Mozilla/5.0'}
-    with app_module.app.test_request_context('/', headers=headers):
+def test_records_unknown_when_the_header_is_absent(db_path):
+    """A missing X-Real-IP means nginx is misconfigured, not that the
+    visitor had no address — so it is recorded, not silently dropped."""
+    with app_module.app.test_request_context('/'):
         from flask import request
         analytics.log_search('justicia', 'es', RESULT, request)
 
-    logged = rows(db_path)[0]
-    assert logged['ip'] == '203.0.113.7'
-    assert logged['user_agent'] == 'Mozilla/5.0'
-
-
-def test_falls_back_to_remote_addr(db_path):
-    with app_module.app.test_request_context(
-            '/', environ_base={'REMOTE_ADDR': '198.51.100.4'}):
-        from flask import request
-        analytics.log_search('justicia', 'es', RESULT, request)
-
-    assert rows(db_path)[0]['ip'] == '198.51.100.4'
+    assert rows(db_path)[0]['ip'] == 'unknown'
 
 
 def test_api_search_writes_exactly_one_row(client, db_path):
