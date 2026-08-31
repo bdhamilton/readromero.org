@@ -42,13 +42,7 @@ def client_ip(request):
     XFF is kept only as a fallback for a proxy setup that omits X-Real-IP.
     """
     real = request.headers.get('X-Real-IP', '').strip()
-    if real:
-        return real
-    forwarded = request.headers.get('X-Forwarded-For', '')
-    if forwarded:
-        return forwarded.split(',')[0].strip()
-    return request.remote_addr
-
+    return real or "unknown"
 
 def log_search(term, lang, result, request, db_path=None):
     """Record one search. Never raises.
