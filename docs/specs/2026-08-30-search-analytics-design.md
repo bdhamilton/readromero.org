@@ -103,10 +103,31 @@ Two invariants:
 2. **It is called after the result is computed**, so `total_occurrences` is
    real. A search that errors is simply never logged.
 
-IP extraction: behind nginx, `request.remote_addr` is `127.0.0.1` for every
-visitor. Use the first comma-separated entry of `X-Forwarded-For` when
-present, falling back to `remote_addr`. **Verify that the nginx site config
-actually sets `X-Forwarded-For` before trusting it.**
+IP extraction: gunicorn listens on a unix socket, so `request.remote_addr`
+is empty or loopback for every visitor. The real address only arrives in a
+header nginx sets.
+
+Prefer **`X-Real-IP`**, falling back to the first `X-Forwarded-For` entry,
+then `remote_addr`. `X-Real-IP` is set by nginx from the actual peer address
+and overwrites anything the client sent; `$proxy_add_x_forwarded_for`
+*appends* the peer to whatever the client supplied, so XFF's first entry is
+client-spoofable.
+
+**Verified 2026-08-30: the `location /romero/` block set no proxy headers at
+all.** Without the config below, every row logs the same IP and the
+distinct-visitor query is meaningless:
+
+```nginx
+location /romero/ {
+    proxy_pass http://unix:/run/romero/romero.sock;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+Applying it needs sudo: `sudo nginx -t && sudo systemctl reload nginx`.
 
 ### `app.py` (modified)
 

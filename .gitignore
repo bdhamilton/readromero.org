@@ -20,3 +20,7 @@ Thumbs.db
 # Live user data — server-local, never in git (see docs/specs/2026-06-11-flags-split-design.md)
 flags.db
 flags.db-*
+
+# Search analytics — server-local (see docs/specs/2026-08-30-search-analytics-design.md)
+analytics.db
+analytics.db-*

@@ -8,6 +8,7 @@ import sqlite3
 from pathlib import Path
 from search import (search_corpus, extract_snippets, fold_accents,
                     tokenize_query, _build_pattern)
+from analytics import log_search
 
 app = Flask(__name__)
 
@@ -117,6 +118,8 @@ def api_search():
 
     if 'error' in result:
         return jsonify({'error': result['error']}), 400
+
+    log_search(term, lang, result, request)
 
     # Convert OrderedDict to list for JSON serialization
     months = []
