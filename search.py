@@ -37,7 +37,14 @@ def _token_pattern(token):
 
     Plain token:  re.escape('violencia') -> 'violencia'
     Wildcard:     'liber*' -> 'liber\\w*', '*cion' -> '\\w*cion'
+
+    Runs of stars collapse to one first. 'a**b' and 'a*b' already mean the
+    same thing, but splitting on each star separately would emit adjacent
+    \\w*\\w* quantifiers, and every extra star multiplies the backtracking:
+    'a' + 8 stars + 'b' took 7.6s over the corpus, 16 stars roughly half an
+    hour. That is enough to hang a worker from the search box.
     """
+    token = re.sub(r'\*+', '*', token)
     if '*' in token:
         parts = token.split('*')
         return r'\w*'.join(re.escape(p) for p in parts)
