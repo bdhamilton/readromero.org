@@ -122,9 +122,15 @@ No new code and no UI. `analytics.db` lives only on the server; read it with
 `sqlite3 analytics.db` over ssh, or `scp` it down.
 
 The default search fires on every page load, so it must be excluded from
-"what are people searching for." **The default term as of this spec is
-`amor,justicia` (per language).** If the default ever changes, this filter
-needs to become date-aware — old rows carry the old default string.
+"what are people searching for." **The defaults as of this spec are
+`amor, justicia` (es) and `love, justice` (en)** — `ngram.html:354,366`.
+If a default ever changes, this filter must become date-aware: old rows
+carry the old default string.
+
+Caveat to confirm once logging is live: nginx logs showed the term arriving
+as `amor%2Cjusticia`, without the space that `ngram.html` sends. Check the
+actual stored value in `searches` before trusting the literals below, since
+an exact-match filter fails silently on a whitespace mismatch.
 
 ```sql
 -- 1. Volume by week
@@ -133,7 +139,7 @@ FROM searches GROUP BY week ORDER BY week;
 
 -- 2. Top terms, excluding the page-load default
 SELECT term, COUNT(*) AS n
-FROM searches WHERE term NOT IN ('amor,justicia')
+FROM searches WHERE term NOT IN ('amor, justicia', 'love, justice')
 GROUP BY term ORDER BY n DESC LIMIT 20;
 
 -- 3. Zero-result searches
