@@ -47,6 +47,12 @@ def get_db():
     return conn
 
 
+@app.route('/health')
+def health():
+    """Report process liveness without accessing the databases."""
+    return jsonify(status='ok')
+
+
 @app.route('/')
 def ngram_viewer():
     """Ngram viewer — main page."""
