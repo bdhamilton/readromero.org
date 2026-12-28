@@ -12,12 +12,14 @@ cd romero
 # 2. Set up Python environment
 python3 -m venv venv
 source venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 
 # 3. Run the web app
 python app.py
 # Open http://localhost:5000
 ```
+
+For production, install only the web app dependencies with `pip install -r requirements.txt`.
 
 The text explorer is the main page. Browse all homilies at `/browse` (includes known data issues and links to PDFs on the Romero Trust site).
 

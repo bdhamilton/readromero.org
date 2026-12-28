@@ -86,7 +86,7 @@ def check_dependencies():
     if missing:
         print(f"\n❌ Missing required packages: {', '.join(missing)}")
         print("\nInstall them with:")
-        print("    pip install -r requirements.txt")
+        print("    pip install -r requirements-dev.txt")
         return False
 
     print("✓ All dependencies installed")

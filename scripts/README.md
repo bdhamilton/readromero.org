@@ -169,14 +169,10 @@ romero.db (SQLite)
 
 ## Dependencies
 
-All scripts require Python 3.7+ and these packages:
+From the project root, activate your virtual environment and install the development dependencies.
 
 ```bash
-# Install via pip
-pip install requests beautifulsoup4 pdfplumber
-
-# Or use the project's virtual environment
-source venv/bin/activate  # or venv\Scripts\activate on Windows
+pip install -r requirements-dev.txt
 ```
 
 ---
