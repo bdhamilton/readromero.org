@@ -9,7 +9,7 @@ import time
 
 import pytest
 
-from search import _build_pattern, _token_pattern, tokenize_query
+from search import _build_pattern, _count_matches, _token_pattern, tokenize_query
 
 
 def pattern_for(query):
@@ -74,3 +74,20 @@ def test_wildcard_phrase_counts_include_nonmatching_homilies(tmp_path):
     assert month['total_words'] == 6
     assert month['num_homilies'] == 2
     assert month['per_homily'] == 0.5
+
+
+@pytest.mark.parametrize('query, text, expected', [
+    ('paz', 'capaz paz paz_2 ¡paz!', 2),
+    ('la la', 'la la la', 1),
+    ('lib*r*', 'liberar libros libre', 3),
+    ('de *cion', 'de acción, de liberacion', 1),
+    ('*cion', 'liberacion accion', 2),
+    ('a', 'a la casa', 1),
+    ('no existe', 'no hay', 0),
+])
+def test_candidate_counts_agree_with_regex(query, text, expected):
+    tokens = tokenize_query(query)
+    prefix = tokens[0].partition('*')[0]
+    literal = max(query.replace('*', ' ').split(), key=len)
+    pattern = pattern_for(query)
+    assert _count_matches(text, pattern, prefix, literal) == len(pattern.findall(text)) == expected

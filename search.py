@@ -157,6 +157,29 @@ def extract_snippets(original_text, folded_text, pattern, cap=SNIPPET_CAP):
     return snippets
 
 
+def _count_matches(text, pattern, prefix, literal):
+    """Jump to literal candidates, leaving boundaries and wildcards to the regex."""
+    if len(prefix) < 2:
+        # Leading wildcards have no fixed start. Single letters are often
+        # too frequent to justify a Python loop over every occurrence.
+        return len(pattern.findall(text)) if literal in text else 0
+
+    if literal != prefix and literal not in text:
+        return 0
+
+    count = 0
+    pos = text.find(prefix)
+    while pos != -1:
+        match = pattern.match(text, pos)
+        if match:
+            count += 1
+            pos = match.end()  # Keep findall's non-overlapping semantics.
+        else:
+            pos += 1
+        pos = text.find(prefix, pos)
+    return count
+
+
 def search_corpus(term, db_path='romero.db', accent_sensitive=False, language='es'):
     """
     Search homily texts for a word or phrase.
@@ -196,6 +219,7 @@ def search_corpus(term, db_path='romero.db', accent_sensitive=False, language='e
 
     pattern = _build_pattern(search_tokens)
 
+    prefix = search_tokens[0].partition('*')[0]
     # Every match must contain each literal fragment, even for wildcards.
     # Skip the regex scan when the longest fragment is absent.
     literal = max((part for token in search_tokens for part in token.split('*')), key=len)
@@ -216,8 +240,7 @@ def search_corpus(term, db_path='romero.db', accent_sensitive=False, language='e
         for row in rows:
             month = row['date'][:7]
 
-            text = row[folded_col]
-            count = len(pattern.findall(text)) if literal in text else 0
+            count = _count_matches(row[folded_col], pattern, prefix, literal)
 
             if month not in months:
                 months[month] = {'count': 0, 'total_words': 0, 'num_homilies': 0, 'homilies': []}
