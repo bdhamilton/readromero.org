@@ -176,3 +176,18 @@ def test_api_count_matches_search_api(client):
     for sn in data['snippets'][:10]:
         for s, e in sn['highlights']:
             assert fold(sn['text'][s:e]) == 'pueblo'
+
+
+def test_phrase_extends_a_group_across_a_sentence_boundary():
+    text = 'Antes. La paz y la paz, la. Paz para todos. Después.'
+    result = snips(text, 'la paz')
+    assert len(result) == 1
+    assert result[0]['text'] == 'La paz y la paz, la. Paz para todos.'
+    assert len(result[0]['highlights']) == 3
+    assert_highlights_match(result, 'la paz')
+
+
+def test_snippets_do_not_require_flags_database(client, monkeypatch, tmp_path):
+    monkeypatch.setattr(app_module, 'FLAGS_DB_PATH', str(tmp_path / 'missing' / 'flags.db'))
+    response = client.get('/api/snippets?homily_id=999999&term=pueblo')
+    assert response.status_code == 404

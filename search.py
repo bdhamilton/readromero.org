@@ -67,29 +67,29 @@ def _build_pattern(search_tokens):
 # because text cleaning left them only at paragraph breaks.
 _SENTENCE_ENDS = '.!?\n'
 
+_SENTENCE_END_PATTERN = re.compile(f'[{re.escape(_SENTENCE_ENDS)}]')
+
 # Max characters kept on each side of a match within its sentence; beyond
 # this the snippet is cut at a word boundary and ellipsized.
 SNIPPET_CAP = 200
 
 
-def _sentence_bounds(text, start, end):
+def _sentence_bounds(text, start, end, lower_bound):
     """Find the boundaries of the sentence containing text[start:end].
 
     Returns (s, e) where s is the first character of the sentence (after any
     whitespace following the previous terminator — leading ¿/¡ are kept) and
     e is just past the sentence's own terminator (or at the newline/text end).
     """
-    s = start
-    while s > 0 and text[s - 1] not in _SENTENCE_ENDS:
-        s -= 1
+    s = 1 + max(text.rfind(mark, lower_bound, start) for mark in _SENTENCE_ENDS)
     while s < start and text[s].isspace():
         s += 1
 
-    e = end
-    while e < len(text) and text[e] not in _SENTENCE_ENDS:
-        e += 1
-    if e < len(text) and text[e] != '\n':
-        e += 1  # include the . ! ? itself
+    boundary = _SENTENCE_END_PATTERN.search(text, end)
+    if boundary is None:
+        e = len(text)
+    else:
+        e = boundary.start() if boundary.group() == '\n' else boundary.end()
     return s, e
 
 
@@ -111,7 +111,13 @@ def extract_snippets(original_text, folded_text, pattern, cap=SNIPPET_CAP):
     """
     groups = []
     for m in pattern.finditer(folded_text):
-        ss, se = _sentence_bounds(original_text, m.start(), m.end())
+        # A phrase can cross a sentence boundary and extend the group.
+        if groups and m.end() <= groups[-1]['end']:
+            groups[-1]['matches'].append(m.span())
+            continue
+        # The previous group's starting boundary is the earliest boundary we need.
+        lower_bound = max(0, groups[-1]['start'] - 1) if groups else 0
+        ss, se = _sentence_bounds(original_text, m.start(), m.end(), lower_bound)
         if groups and ss < groups[-1]['end']:
             groups[-1]['matches'].append((m.start(), m.end()))
             groups[-1]['end'] = max(groups[-1]['end'], se)

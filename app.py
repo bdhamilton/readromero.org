@@ -189,12 +189,12 @@ def api_snippets():
     pattern = _build_pattern(tokens)
 
     lang_prefix = 'spanish' if lang == 'es' else 'english'
-    conn = get_db()
-    row = conn.execute(
-        f'SELECT {lang_prefix}_text AS text, {lang_prefix}_text_folded AS folded '
-        'FROM homilies WHERE id = ?', (homily_id,)
-    ).fetchone()
-    conn.close()
+    with closing(sqlite3.connect(DB_PATH)) as conn:
+        conn.row_factory = sqlite3.Row
+        row = conn.execute(
+            f'SELECT {lang_prefix}_text AS text, {lang_prefix}_text_folded AS folded '
+            'FROM homilies WHERE id = ?', (homily_id,)
+        ).fetchone()
 
     if row is None or not row['text'] or not row['folded']:
         return jsonify({'error': 'Homily not found or has no text in this language'}), 404
