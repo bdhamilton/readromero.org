@@ -4,6 +4,7 @@ Flask web app for Romero Text Explorer and homily browsing.
 """
 
 from flask import Flask, render_template, abort, request, jsonify, redirect, url_for
+from contextlib import closing
 import os
 import sqlite3
 from pathlib import Path
@@ -49,7 +50,16 @@ def get_db():
 
 @app.route('/health')
 def health():
-    """Report process liveness without accessing the databases."""
+    """Check that the corpus can serve at least one homily."""
+    uri = Path(DB_PATH).absolute().as_uri() + '?mode=ro'
+    try:
+        with closing(sqlite3.connect(uri, uri=True, timeout=0.5)) as conn:
+            row = conn.execute('SELECT id FROM homilies LIMIT 1').fetchone()
+    except sqlite3.Error:
+        row = None
+
+    if row is None:
+        return jsonify(status='unavailable'), 503
     return jsonify(status='ok')
 
 
