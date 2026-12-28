@@ -9,10 +9,11 @@ flags.db is separate: romero.db is the corpus, stays in git, and is
 read-only on the server, so deploys never conflict with live writes.
 """
 
+import os
 import sqlite3
 import sys
 
-DB_PATH = 'analytics.db'
+DB_PATH = os.path.join(os.environ.get("STATE_DIRECTORY", "."), "analytics.db")
 
 SCHEMA = '''
     CREATE TABLE IF NOT EXISTS searches (

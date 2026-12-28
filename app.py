@@ -4,6 +4,7 @@ Flask web app for Romero Text Explorer and homily browsing.
 """
 
 from flask import Flask, render_template, abort, request, jsonify, redirect, url_for
+import os
 import sqlite3
 from pathlib import Path
 from search import (search_corpus, extract_snippets, fold_accents,
@@ -13,7 +14,7 @@ from analytics import log_search
 app = Flask(__name__)
 
 DB_PATH = 'romero.db'
-FLAGS_DB_PATH = 'flags.db'
+FLAGS_DB_PATH = os.path.join(os.environ.get("STATE_DIRECTORY", "."), "flags.db")
 
 # Flags live in their own gitignored file so the corpus (romero.db) can stay
 # in git while the server writes flags freely. The homily_id column refers to
