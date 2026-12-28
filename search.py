@@ -14,6 +14,7 @@ import time
 import unicodedata
 import re
 from collections import OrderedDict
+from contextlib import closing
 
 
 def fold_accents(text):
@@ -189,43 +190,45 @@ def search_corpus(term, db_path='romero.db', accent_sensitive=False, language='e
 
     pattern = _build_pattern(search_tokens)
 
-    conn = sqlite3.connect(db_path)
-    conn.row_factory = sqlite3.Row
-    rows = conn.execute(
-        f'SELECT id, date, occasion, {title_col}, {folded_col}, '
-        f'{count_col}, detail_url '
-        f'FROM homilies WHERE {folded_col} IS NOT NULL ORDER BY date'
-    ).fetchall()
-    conn.close()
+    # Every match must contain each literal fragment, even for wildcards.
+    # Skip the regex scan when the longest fragment is absent.
+    literal = max((part for token in search_tokens for part in token.split('*')), key=len)
 
     # Search each homily, aggregate by month
     months = OrderedDict()
     total_count = 0
     total_homilies = 0
 
-    for row in rows:
-        month = row['date'][:7]
+    with closing(sqlite3.connect(db_path)) as conn:
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute(
+            f'SELECT id, date, occasion, {title_col}, {folded_col}, '
+            f'{count_col}, detail_url '
+            f'FROM homilies WHERE {folded_col} IS NOT NULL ORDER BY date'
+        )
 
-        # Count matches using pre-folded text and compiled regex
-        matches = pattern.findall(row[folded_col])
-        count = len(matches)
+        for row in rows:
+            month = row['date'][:7]
 
-        if month not in months:
-            months[month] = {'count': 0, 'total_words': 0, 'num_homilies': 0, 'homilies': []}
-        months[month]['total_words'] += row[count_col]
-        months[month]['num_homilies'] += 1
+            text = row[folded_col]
+            count = len(pattern.findall(text)) if literal in text else 0
 
-        if count > 0:
-            months[month]['count'] += count
-            months[month]['homilies'].append({
-                'id': row['id'],
-                'date': row['date'],
-                'title': row[title_col] or row['occasion'] or '(untitled)',
-                'detail_url': row['detail_url'],
-                'count': count,
-            })
-            total_count += count
-            total_homilies += 1
+            if month not in months:
+                months[month] = {'count': 0, 'total_words': 0, 'num_homilies': 0, 'homilies': []}
+            months[month]['total_words'] += row[count_col]
+            months[month]['num_homilies'] += 1
+
+            if count > 0:
+                months[month]['count'] += count
+                months[month]['homilies'].append({
+                    'id': row['id'],
+                    'date': row['date'],
+                    'title': row[title_col] or row['occasion'] or '(untitled)',
+                    'detail_url': row['detail_url'],
+                    'count': count,
+                })
+                total_count += count
+                total_homilies += 1
 
     # Compute normalized rates for each month
     for data in months.values():

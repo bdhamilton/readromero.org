@@ -52,3 +52,25 @@ def test_stacked_wildcards_stay_fast():
     pattern.findall(text)
 
     assert time.time() - start < 1.0
+
+
+def test_wildcard_phrase_counts_include_nonmatching_homilies(tmp_path):
+    import sqlite3
+    from search import search_corpus
+
+    db = tmp_path / 'corpus.db'
+    conn = sqlite3.connect(db)
+    conn.executescript("""
+        CREATE TABLE homilies (id, date, occasion, spanish_title,
+                               spanish_text_folded, spanish_word_count, detail_url);
+        INSERT INTO homilies VALUES
+            (1, '1978-01-01', NULL, NULL, 'la liberacion, del pueblo', 4, NULL),
+            (2, '1978-01-08', NULL, NULL, 'la paz', 2, NULL);
+    """)
+    conn.close()
+
+    month = search_corpus('liber*ción del pueblo', db)['months']['1978-01']
+    assert month['count'] == 1
+    assert month['total_words'] == 6
+    assert month['num_homilies'] == 2
+    assert month['per_homily'] == 0.5
