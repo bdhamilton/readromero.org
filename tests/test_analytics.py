@@ -6,8 +6,10 @@ The analytics DB is pointed at a pytest temp file, so these tests never
 touch real analytics data.
 """
 
+import json
 import sqlite3
 from datetime import date
+from unittest.mock import patch
 
 import pytest
 
@@ -102,13 +104,20 @@ def test_existing_database_uses_date_only_and_keeps_old_rows(db_path):
     assert new['ip'] is None and new['user_agent'] is None
 
 
-def test_homepage_counts_only_gets_and_skips_default_searches(client, db_path):
-    client.get('/')
-    client.get('/?term=amor')
-    client.head('/')
-    assert client.get('/api/search?term=amor&default_search=1').status_code == 200
+def test_homepage_counts_and_caches_only_automatic_examples(client, db_path):
+    app_module._default_results.cache_clear()
+    with patch.object(app_module, 'search_corpus', wraps=app_module.search_corpus) as search:
+        for lang, terms in [('es', ['amor', 'justicia']), ('en', ['love', 'justice'])]:
+            for _ in range(2):
+                html = client.get('/?lang=' + lang).get_data(as_text=True)
+                data = html.split('doSearch(initialTerm, ')[1].split(');')[0]
+                assert [row['term'] for row in json.loads(data)] == terms
+        assert search.call_count == 4
+        shared = client.get('/?term=amor,justicia')
+        assert b'doSearch(initialTerm, null)' in shared.data
+        client.head('/')
     with sqlite3.connect(db_path) as conn:
-        assert conn.execute('SELECT loads FROM page_loads').fetchall() == [(2,)]
+        assert conn.execute('SELECT loads FROM page_loads').fetchall() == [(5,)]
         assert not conn.execute(
             "SELECT 1 FROM sqlite_master WHERE name='searches'").fetchone()
 

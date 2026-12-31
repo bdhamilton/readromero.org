@@ -351,7 +351,7 @@ const MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct'
 
 const LANG_CONFIG = {
     es: {
-        defaultTerm: 'amor, justicia',
+        defaultTerm: {{ default_terms.es|tojson }},
         examples: `Try:
             <a data-term="justicia">justicia</a>,
             <a data-term="esperanza">esperanza</a>,
@@ -363,7 +363,7 @@ const LANG_CONFIG = {
             <a data-term="pueblo, iglesia">pueblo, iglesia</a>`,
     },
     en: {
-        defaultTerm: 'love, justice',
+        defaultTerm: {{ default_terms.en|tojson }},
         examples: `Try:
             <a data-term="justice">justice</a>,
             <a data-term="hope">hope</a>,
@@ -760,7 +760,7 @@ function parseTerms(input) {
     return input.split(',').map(t => t.trim()).filter(t => t.length > 0);
 }
 
-async function doSearch(input, automatic = false) {
+async function doSearch(input, initialResults = null) {
     const status = document.getElementById('status');
     const container = document.getElementById('chart-container');
     const drilldown = document.getElementById('drilldown');
@@ -773,11 +773,9 @@ async function doSearch(input, automatic = false) {
     drilldown.style.display = 'none';
 
     try {
-        // Fetch all terms in parallel
-        const fetches = terms.map(term =>
-            fetch(SEARCH_URL + '?term=' + encodeURIComponent(term) + '&lang=' + currentLang + (automatic ? '&default_search=1' : '')).then(r => r.json())
-        );
-        const results = await Promise.all(fetches);
+        const results = initialResults ?? await Promise.all(terms.map(term =>
+            fetch(SEARCH_URL + '?term=' + encodeURIComponent(term) + '&lang=' + currentLang).then(r => r.json())
+        ));
 
         // Check for errors
         const errors = results.filter(d => d.error);
@@ -807,7 +805,7 @@ async function doSearch(input, automatic = false) {
         showTopHomilies(hasResults);
 
         // Keep automatic examples out of the URL so reloads stay automatic.
-        if (automatic) return;
+        if (initialResults) return;
 
         // Update URL with comma-separated terms and language
         const url = new URL(window.location);
@@ -879,7 +877,7 @@ const initialLang = params.get('lang') === 'en' ? 'en' : 'es';
 setLang(initialLang);
 const initialTerm = params.get('term') || LANG_CONFIG[currentLang].defaultTerm;
 document.getElementById('term').value = initialTerm;
-doSearch(initialTerm, !params.get('term'));
+doSearch(initialTerm, {{ initial_results|tojson }});
 </script>
 </body>
 </html>

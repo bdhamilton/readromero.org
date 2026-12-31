@@ -5,6 +5,7 @@ Flask web app for Romero Text Explorer and homily browsing.
 
 from flask import Flask, render_template, abort, request, jsonify, redirect, url_for
 from contextlib import closing
+from functools import lru_cache
 import os
 import sqlite3
 from pathlib import Path
@@ -63,10 +64,25 @@ def health():
     return jsonify(status='ok')
 
 
+DEFAULT_TERMS = {'es': 'amor, justicia', 'en': 'love, justice'}
+
+
+@lru_cache(maxsize=2)
+def _default_results(lang, db_path, modified_ns):
+    """Keep one example per language per worker, invalidated on corpus changes."""
+    return [_search_payload(search_corpus(term, db_path=db_path, language=lang))
+            for term in DEFAULT_TERMS[lang].split(', ')]
+
+
 @app.route('/')
 def ngram_viewer():
     """Ngram viewer — main page."""
-    page = render_template('ngram.html')
+    lang = 'en' if request.args.get('lang') == 'en' else 'es'
+    examples = None
+    if not request.args.get('term'):
+        examples = _default_results(lang, DB_PATH, os.stat(DB_PATH).st_mtime_ns)
+    page = render_template('ngram.html', default_terms=DEFAULT_TERMS,
+                           initial_results=examples)
     if request.method == 'GET':
         log_page_load()
     return page
@@ -139,8 +155,11 @@ def api_search():
     if 'error' in result:
         return jsonify({'error': result['error']}), 400
 
-    if request.args.get('default_search') != '1':
-        log_search(term, lang, result)
+    log_search(term, lang, result)
+    return jsonify(_search_payload(result))
+
+
+def _search_payload(result):
 
     # Convert OrderedDict to list for JSON serialization
     months = []
@@ -155,14 +174,14 @@ def api_search():
             'homilies': data['homilies'],
         })
 
-    return jsonify({
+    return {
         'term': result['term'],
         'tokens': result['tokens'],
         'elapsed': round(result['elapsed'], 3),
         'total_count': result['total_count'],
         'total_homilies': result['total_homilies'],
         'months': months,
-    })
+    }
 
 
 @app.route('/api/snippets')

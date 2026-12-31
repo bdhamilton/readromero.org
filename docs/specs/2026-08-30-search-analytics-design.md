@@ -7,7 +7,8 @@
 
 Each successful GET of `/`, including shared links and bot requests, increments
 one UTC daily counter in `page_loads(day, loads)`. Automatic examples are
-excluded from search history.
+embedded in the page and cached per worker and language until the corpus
+modification time changes. They never call the search API.
 
 Successful API searches, including explicit links and zero matches, still
 record one row per term. New rows store only the UTC date, term, language,
