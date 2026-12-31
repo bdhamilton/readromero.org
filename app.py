@@ -10,7 +10,7 @@ import sqlite3
 from pathlib import Path
 from search import (search_corpus, extract_snippets, fold_accents,
                     tokenize_query, _build_pattern)
-from analytics import log_search
+from analytics import log_page_load, log_search
 
 app = Flask(__name__)
 
@@ -66,7 +66,10 @@ def health():
 @app.route('/')
 def ngram_viewer():
     """Ngram viewer — main page."""
-    return render_template('ngram.html')
+    page = render_template('ngram.html')
+    if request.method == 'GET':
+        log_page_load()
+    return page
 
 
 @app.route('/browse')
@@ -136,7 +139,8 @@ def api_search():
     if 'error' in result:
         return jsonify({'error': result['error']}), 400
 
-    log_search(term, lang, result, request)
+    if request.args.get('default_search') != '1':
+        log_search(term, lang, result)
 
     # Convert OrderedDict to list for JSON serialization
     months = []

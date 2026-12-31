@@ -760,7 +760,7 @@ function parseTerms(input) {
     return input.split(',').map(t => t.trim()).filter(t => t.length > 0);
 }
 
-async function doSearch(input) {
+async function doSearch(input, automatic = false) {
     const status = document.getElementById('status');
     const container = document.getElementById('chart-container');
     const drilldown = document.getElementById('drilldown');
@@ -775,7 +775,7 @@ async function doSearch(input) {
     try {
         // Fetch all terms in parallel
         const fetches = terms.map(term =>
-            fetch(SEARCH_URL + '?term=' + encodeURIComponent(term) + '&lang=' + currentLang).then(r => r.json())
+            fetch(SEARCH_URL + '?term=' + encodeURIComponent(term) + '&lang=' + currentLang + (automatic ? '&default_search=1' : '')).then(r => r.json())
         );
         const results = await Promise.all(fetches);
 
@@ -805,6 +805,9 @@ async function doSearch(input) {
         lastResults = hasResults;
         renderChart(hasResults);
         showTopHomilies(hasResults);
+
+        // Keep automatic examples out of the URL so reloads stay automatic.
+        if (automatic) return;
 
         // Update URL with comma-separated terms and language
         const url = new URL(window.location);
@@ -876,7 +879,7 @@ const initialLang = params.get('lang') === 'en' ? 'en' : 'es';
 setLang(initialLang);
 const initialTerm = params.get('term') || LANG_CONFIG[currentLang].defaultTerm;
 document.getElementById('term').value = initialTerm;
-doSearch(initialTerm);
+doSearch(initialTerm, !params.get('term'));
 </script>
 </body>
 </html>

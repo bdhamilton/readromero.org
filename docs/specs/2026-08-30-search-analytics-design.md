@@ -1,7 +1,23 @@
 # Search Analytics
 
 **Date:** 2026-08-30
-**Status:** Approved, not yet implemented
+**Status:** Historical design. Superseded on 2026-12-30.
+
+## Current behavior
+
+Each successful GET of `/`, including shared links and bot requests, increments
+one UTC daily counter in `page_loads(day, loads)`. Automatic examples are
+excluded from search history.
+
+Successful API searches, including explicit links and zero matches, still
+record one row per term. New rows store only the UTC date, term, language,
+occurrence count, homily count and elapsed time alongside the row ID.
+Existing databases retain historical data, including visitor identifiers
+and automatic searches. New rows leave legacy visitor columns empty.
+Raw terms may contain sensitive information. Web server access logs have
+their own retention and may include IP addresses and query strings.
+
+## Original proposal
 
 ## Problem
 
