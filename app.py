@@ -211,32 +211,34 @@ def api_snippets():
 @app.route('/homily/<int:homily_id>/flag', methods=['GET', 'POST'])
 def flag_homily(homily_id):
     """Flag a data issue on a homily."""
-    conn = get_db()
+    with closing(get_db()) as conn:
+        if request.method == 'POST':
+            if not conn.execute('SELECT 1 FROM homilies WHERE id = ?', (homily_id,)).fetchone():
+                abort(404)
+            comment = request.form.get('comment', '').strip()
+            if comment:
+                conn.execute(
+                    'INSERT INTO flagdb.flags (homily_id, comment) VALUES (?, ?)',
+                    (homily_id, comment)
+                )
+                conn.commit()
+            return redirect(url_for('flag_homily', homily_id=homily_id))
 
-    homily = conn.execute(
-        'SELECT * FROM homilies WHERE id = ?', (homily_id,)
-    ).fetchone()
-    if not homily:
-        conn.close()
-        abort(404)
+        homily = conn.execute('''
+            SELECT date, occasion, spanish_title, english_title, biblical_references,
+                   detail_url, spanish_pdf_url, english_pdf_url,
+                   substr(spanish_text, 1, 500) AS spanish_preview,
+                   substr(english_text, 1, 500) AS english_preview
+            FROM homilies WHERE id = ?
+        ''', (homily_id,)).fetchone()
+        if not homily:
+            abort(404)
 
-    if request.method == 'POST':
-        comment = request.form.get('comment', '').strip()
-        if comment:
-            conn.execute(
-                'INSERT INTO flagdb.flags (homily_id, comment) VALUES (?, ?)',
-                (homily_id, comment)
-            )
-            conn.commit()
-        conn.close()
-        return redirect(url_for('flag_homily', homily_id=homily_id))
+        flags = conn.execute(
+            'SELECT * FROM flagdb.flags WHERE homily_id = ? ORDER BY created_at DESC',
+            (homily_id,)
+        ).fetchall()
 
-    flags = conn.execute(
-        'SELECT * FROM flagdb.flags WHERE homily_id = ? ORDER BY created_at DESC',
-        (homily_id,)
-    ).fetchall()
-
-    conn.close()
     return render_template('flag.html', homily=homily, flags=flags)
 
 

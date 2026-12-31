@@ -156,3 +156,15 @@ def test_migration_refuses_populated_destination(tmp_path):
     # No double insert happened
     assert sqlite3.connect(dst).execute(
         'SELECT COUNT(*) FROM flags').fetchone()[0] == 1
+
+
+@pytest.mark.parametrize('method', ['GET', 'POST'])
+def test_unknown_homily_cannot_be_flagged(client, flags_path, method):
+    response = client.open('/homily/999999/flag', method=method,
+                           data={'comment': 'unknown homily'})
+    assert response.status_code == 404
+    conn = sqlite3.connect(flags_path)
+    try:
+        assert conn.execute('SELECT COUNT(*) FROM flags').fetchone()[0] == 0
+    finally:
+        conn.close()
